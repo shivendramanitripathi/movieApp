@@ -2,11 +2,11 @@ import '../../core/utils/result.dart';
 import '../../domain/entities/movie.dart';
 import '../../domain/entities/movie_details.dart';
 import '../../domain/repositories/movie_repository.dart';
-import '../datasources/remote/movie_api_service.dart';
 import '../datasources/local/database/app_database.dart';
 import '../datasources/local/entities/movie_entity.dart';
-import '../models/movie_dto.dart';
+import '../datasources/remote/movie_api_service.dart';
 import '../models/movie_details_dto.dart';
+import '../models/movie_dto.dart';
 
 class MovieRepositoryImpl implements MovieRepository {
   final MovieApiService _apiService;
@@ -20,21 +20,22 @@ class MovieRepositoryImpl implements MovieRepository {
   Future<Result<List<Movie>>> getTrendingMovies({
     bool forceRefresh = false,
   }) async {
+    List<MovieEntity> cachedMovies = [];
     try {
-      // Try to get from local database first if not force refresh
-      if (!forceRefresh) {
-        final cachedMovies = await _database.movieDao.getMoviesByCategory(
-          'trending',
-        );
-        if (cachedMovies.isNotEmpty) {
-          final now = DateTime.now().millisecondsSinceEpoch;
-          if (now - cachedMovies.first.timestamp < _cacheValidityDuration) {
-            return Success(_mapEntitiesToMovies(cachedMovies));
-          }
+      cachedMovies = await _database.movieDao.getMoviesByCategory('trending');
+
+      if (!forceRefresh && cachedMovies.isNotEmpty) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (now - cachedMovies.first.timestamp < _cacheValidityDuration) {
+          return Success(_mapEntitiesToMovies(cachedMovies));
         }
       }
+    } catch (_) {
+      // If cache read fails, continue to API
+    }
 
-      // Fetch from API
+    // Try to fetch from API
+    try {
       final response = await _apiService.getTrendingMovies(1);
       final movies = _mapDtosToEntities(response.results, 'trending');
 
@@ -44,15 +45,10 @@ class MovieRepositoryImpl implements MovieRepository {
 
       return Success(_mapEntitiesToMovies(movies));
     } catch (e) {
-      // If API fails, try to return cached data
-      try {
-        final cachedMovies = await _database.movieDao.getMoviesByCategory(
-          'trending',
-        );
-        if (cachedMovies.isNotEmpty) {
-          return Success(_mapEntitiesToMovies(cachedMovies));
-        }
-      } catch (_) {}
+      // If API fails, return cached data if available (even if expired)
+      if (cachedMovies.isNotEmpty) {
+        return Success(_mapEntitiesToMovies(cachedMovies));
+      }
 
       return Failure('Failed to load trending movies: ${e.toString()}');
     }
@@ -62,19 +58,26 @@ class MovieRepositoryImpl implements MovieRepository {
   Future<Result<List<Movie>>> getNowPlayingMovies({
     bool forceRefresh = false,
   }) async {
+    // First, try to get cached data
+    List<MovieEntity> cachedMovies = [];
     try {
-      if (!forceRefresh) {
-        final cachedMovies = await _database.movieDao.getMoviesByCategory(
-          'now_playing',
-        );
-        if (cachedMovies.isNotEmpty) {
-          final now = DateTime.now().millisecondsSinceEpoch;
-          if (now - cachedMovies.first.timestamp < _cacheValidityDuration) {
-            return Success(_mapEntitiesToMovies(cachedMovies));
-          }
+      cachedMovies = await _database.movieDao.getMoviesByCategory(
+        'now_playing',
+      );
+
+      // If not force refresh and cache is valid, return immediately
+      if (!forceRefresh && cachedMovies.isNotEmpty) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (now - cachedMovies.first.timestamp < _cacheValidityDuration) {
+          return Success(_mapEntitiesToMovies(cachedMovies));
         }
       }
+    } catch (_) {
+      // If cache read fails, continue to API
+    }
 
+    // Try to fetch from API
+    try {
       final response = await _apiService.getNowPlayingMovies(1);
       final movies = _mapDtosToEntities(response.results, 'now_playing');
 
@@ -83,14 +86,10 @@ class MovieRepositoryImpl implements MovieRepository {
 
       return Success(_mapEntitiesToMovies(movies));
     } catch (e) {
-      try {
-        final cachedMovies = await _database.movieDao.getMoviesByCategory(
-          'now_playing',
-        );
-        if (cachedMovies.isNotEmpty) {
-          return Success(_mapEntitiesToMovies(cachedMovies));
-        }
-      } catch (_) {}
+      // If API fails, return cached data if available (even if expired)
+      if (cachedMovies.isNotEmpty) {
+        return Success(_mapEntitiesToMovies(cachedMovies));
+      }
 
       return Failure('Failed to load now playing movies: ${e.toString()}');
     }
