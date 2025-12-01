@@ -219,7 +219,16 @@ class _MovieDetailsPageState extends State<MovieDetailsPage> {
       spacing: 8,
       runSpacing: 8,
       children: movie.genres.map<Widget>((genre) {
-        return Chip(label: Text(genre.name), backgroundColor: Colors.grey[200]);
+        return Chip(
+          label: Text(
+            genre.name,
+            style: const TextStyle(
+              color: Colors.black87,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          backgroundColor: Colors.grey[200],
+        );
       }).toList(),
     );
   }

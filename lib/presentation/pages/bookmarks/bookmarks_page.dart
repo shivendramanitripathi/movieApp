@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../../../core/constants/app_strings.dart';
 import '../../viewmodels/bookmarks_viewmodel.dart';
 import '../../widgets/movie_card.dart';
 import '../movie_details/movie_details_page.dart';
-import '../../../core/constants/app_strings.dart';
 
 class BookmarksPage extends StatefulWidget {
   const BookmarksPage({super.key});
@@ -25,8 +26,12 @@ class _BookmarksPageState extends State<BookmarksPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(AppStrings.bookmarks),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        title: const Text(
+          'Bookmarks',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+        ),
+        centerTitle: false,
+        elevation: 0,
       ),
       body: RefreshIndicator(
         onRefresh: () => context.read<BookmarksViewModel>().refresh(),
@@ -108,7 +113,6 @@ class _BookmarksPageState extends State<BookmarksPage> {
         builder: (context) => MovieDetailsPage(movieId: movieId),
       ),
     ).then((_) {
-      // Refresh bookmarks when returning from details
       context.read<BookmarksViewModel>().loadBookmarkedMovies();
     });
   }

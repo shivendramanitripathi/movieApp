@@ -1,20 +1,22 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:app_links/app_links.dart';
-import 'dart:async';
+
 import 'core/network/dio_client.dart';
-import 'data/datasources/remote/movie_api_service.dart';
 import 'data/datasources/local/database/app_database.dart';
+import 'data/datasources/remote/movie_api_service.dart';
 import 'data/repositories/movie_repository_impl.dart';
 import 'domain/repositories/movie_repository.dart';
+import 'presentation/pages/bookmarks/bookmarks_page.dart';
+import 'presentation/pages/home/home_page.dart';
+import 'presentation/pages/movie_details/movie_details_page.dart';
+import 'presentation/pages/search/search_page.dart';
+import 'presentation/viewmodels/bookmarks_viewmodel.dart';
 import 'presentation/viewmodels/home_viewmodel.dart';
 import 'presentation/viewmodels/movie_details_viewmodel.dart';
 import 'presentation/viewmodels/search_viewmodel.dart';
-import 'presentation/viewmodels/bookmarks_viewmodel.dart';
-import 'presentation/pages/home/home_page.dart';
-import 'presentation/pages/search/search_page.dart';
-import 'presentation/pages/bookmarks/bookmarks_page.dart';
-import 'presentation/pages/movie_details/movie_details_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,12 +25,8 @@ void main() async {
   final database = await $FloorAppDatabase
       .databaseBuilder('app_database.db')
       .build();
-
-  // Initialize API service
   final dio = DioClient.createDio();
   final apiService = MovieApiService(dio);
-
-  // Initialize repository
   final movieRepository = MovieRepositoryImpl(apiService, database);
 
   runApp(MyApp(movieRepository: movieRepository));
@@ -62,16 +60,9 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _initDeepLinks() async {
     _appLinks = AppLinks();
-
-    // Handle deep link when app is already running
-    _linkSubscription = _appLinks.uriLinkStream.listen(
-      (uri) {
-        _handleDeepLink(uri);
-      },
-      onError: (err) {
-        // Handle error
-      },
-    );
+    _linkSubscription = _appLinks.uriLinkStream.listen((uri) {
+      _handleDeepLink(uri);
+    }, onError: (err) {});
 
     try {
       final initialUri = await _appLinks.getInitialLink();
@@ -84,7 +75,6 @@ class _MyAppState extends State<MyApp> {
   }
 
   void _handleDeepLink(Uri uri) {
-    // Expected format: movieapp://movie/{movieId}
     if (uri.scheme == 'movieapp' && uri.host == 'movie') {
       final segments = uri.pathSegments;
       if (segments.isNotEmpty) {
@@ -123,8 +113,28 @@ class _MyAppState extends State<MyApp> {
         title: 'Movie Database',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+          brightness: Brightness.dark,
+          primaryColor: const Color(0xFF1F1D2B),
+          scaffoldBackgroundColor: const Color(0xFF1F1D2B),
+          colorScheme: const ColorScheme.dark(
+            primary: Color(0xFFFF8700),
+            secondary: Color(0xFFFE6D8E),
+            surface: Color(0xFF252836),
+            background: Color(0xFF1F1D2B),
+          ),
           useMaterial3: true,
+          appBarTheme: const AppBarTheme(
+            elevation: 0,
+            backgroundColor: Color(0xFF1F1D2B),
+            centerTitle: true,
+          ),
+          bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+            backgroundColor: Color(0xFF252836),
+            selectedItemColor: Color(0xFFFF8700),
+            unselectedItemColor: Color(0xFF67686D),
+            type: BottomNavigationBarType.fixed,
+            elevation: 8,
+          ),
         ),
         home: const MainNavigationPage(),
       ),
@@ -148,21 +158,48 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Search'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bookmark),
-            label: 'Bookmarks',
-          ),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.3),
+              blurRadius: 20,
+              offset: const Offset(0, -5),
+            ),
+          ],
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: const Color(0xFF252836),
+          selectedItemColor: const Color(0xFFFF8700),
+          unselectedItemColor: const Color(0xFF67686D),
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+          elevation: 0,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_rounded, size: 28),
+              activeIcon: Icon(Icons.home_rounded, size: 32),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.search_rounded, size: 28),
+              activeIcon: Icon(Icons.search_rounded, size: 32),
+              label: 'Search',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bookmark_rounded, size: 28),
+              activeIcon: Icon(Icons.bookmark_rounded, size: 32),
+              label: 'Saved',
+            ),
+          ],
+        ),
       ),
     );
   }
